@@ -302,7 +302,6 @@ std::optional<int> Image::sorting_pixels_by_brightness(const float proportion, c
 	return threshold_from_histogram(compute_brightness_histogram(), proportion, below);
 }
 
-// Image.cpp
 Image& Image::proportion_complete(const BrightnessHistogram& hist, const float proportion,
                                    const int colorNuance, const bool useDarkNuance, const bool below) {
     const auto threshold = threshold_from_histogram(hist, proportion, below);
@@ -506,7 +505,8 @@ Image& Image::operator=(const Image& img) {
 }
 
 
-Image& Image::std_convolve_clamp_to_0(const int channel, const int ker_w, const int ker_h, const double *ker, int cr, int c) {
+Image& Image::std_convolve_clamp_to_0(
+	const int channel, const int ker_w, const int ker_h, const double *ker, int cr, int c) {
 
     // Checking the image dimensions
     if (w <= 0 || h <= 0 || data == nullptr) {
@@ -605,7 +605,12 @@ Image& Image::std_convolve_clamp_to_border(const uint8_t channel, const uint32_t
 
 
 Image& Image::std_convolve_cyclic(
-	const uint8_t channel, const uint32_t ker_w, const uint32_t ker_h, double ker[], const uint32_t cr, const uint32_t cc) {
+	const uint8_t channel,
+	const uint32_t ker_w,
+	const uint32_t ker_h,
+	double ker[],
+	const uint32_t cr,
+	const uint32_t cc) {
 	std::vector<uint8_t> new_data(static_cast<size_t>(w) * h);
 	const uint64_t center = cr*ker_w + cc;
 	for(uint64_t k=channel; k<size; k+=channels) {
@@ -766,7 +771,15 @@ void Image::idft_2D(const uint32_t m, const uint32_t n, std::complex<double> X[]
 	//x in row-major & standard order
 }
 
-void Image::pad_kernel(const uint32_t ker_w, const uint32_t ker_h, double ker[], const uint32_t cr, const uint32_t cc, const uint32_t pw, const uint32_t ph, std::complex<double>* pad_ker) {
+void Image::pad_kernel(
+	const uint32_t ker_w,
+	const uint32_t ker_h,
+	double ker[],
+	const uint32_t cr,
+	const uint32_t cc,
+	const uint32_t pw,
+	const uint32_t ph,
+	std::complex<double>* pad_ker) {
 	//padded so center of kernel is at top left
 	for(long i=-static_cast<long>(cr); i<static_cast<long>(ker_h)-cr; ++i) {
 		const uint32_t r = i<0 ? i+ph : i;
@@ -776,14 +789,20 @@ void Image::pad_kernel(const uint32_t ker_w, const uint32_t ker_h, double ker[],
 		}
 	}
 }
-void Image::pointwise_product(const uint64_t l, std::complex<double> a[], std::complex<double> b[], std::complex<double>* p) {
+void Image::pointwise_product(
+	const uint64_t l, std::complex<double> a[], std::complex<double> b[], std::complex<double>* p) {
 	for(uint64_t k=0; k<l; ++k) {
 		p[k] = a[k]*b[k];
 	}
 }
 
 Image& Image::fd_convolve_clamp_to_0(
-	const uint8_t channel, const uint32_t ker_w, const uint32_t ker_h, double ker[], const uint32_t cr, const uint32_t cc) {
+	const uint8_t channel,
+	const uint32_t ker_w,
+	const uint32_t ker_h,
+	double ker[],
+	const uint32_t cr,
+	const uint32_t cc) {
 	//calculate padding
 	/* 1.0
 	uint32_t pw = 1<<((uint8_t)ceil(log2(w+ker_w-1)));
@@ -822,7 +841,12 @@ Image& Image::fd_convolve_clamp_to_0(
 	return *this;
 }
 Image& Image::fd_convolve_clamp_to_border(
-	const uint8_t channel, const uint32_t ker_w, const uint32_t ker_h, double ker[], const uint32_t cr, const uint32_t cc) {
+	const uint8_t channel,
+	const uint32_t ker_w,
+	const uint32_t ker_h,
+	double ker[],
+	const uint32_t cr,
+	const uint32_t cc) {
 	//calculate padding
 	const uint32_t pw = 1 << static_cast<uint8_t>(ceil(log2(w + ker_w - 1)));
 	const uint32_t ph = 1 << static_cast<uint8_t>(ceil(log2(h+ker_h-1)));
@@ -974,7 +998,13 @@ Image& Image::local_contrast(const float strength) {
 	return *this;
 }
 
-Image& Image::convolve_cyclic(const uint8_t channel, const  uint32_t ker_w, const uint32_t ker_h, double ker[], const uint32_t cr, const uint32_t cc) {
+Image& Image::convolve_cyclic(
+	const uint8_t channel,
+	const  uint32_t ker_w,
+	const uint32_t ker_h,
+	double ker[],
+	const uint32_t cr,
+	const uint32_t cc) {
 	if(ker_w*ker_h > 224) {
 		return fd_convolve_cyclic(channel, ker_w, ker_h, ker, cr, cc);
 	}
@@ -990,7 +1020,9 @@ Image& Image::diffmap(const Image& img) {
 	for (uint32_t i = 0; i < compare_height; ++i) {
 		for (uint32_t j = 0; j < compare_width; ++j) {
 			for (int k = 0; k < compare_channels; ++k) { // Changed uint8_t to int
-				data[(i * w + j) * channels + k] = static_cast<uint8_t>(BYTE_BOUND(abs(data[(i * w + j) * channels + k] - img.data[(i * img.w + j) * img.channels + k])));
+				data[(i * w + j) * channels + k] = static_cast<uint8_t>(
+					BYTE_BOUND(
+						abs(data[(i * w + j) * channels + k] - img.data[(i * img.w + j) * img.channels + k])));
 			}
 		}
 	}
@@ -1051,12 +1083,16 @@ Image& Image::grayscale_lum() {
 
 Image& Image::color_mask(const float r, const float g, const float b) {
 	if (channels < 3) {
-		Logger::err("\033[31m[ERROR] Color mask requires at least 3 channels, but this image has ", channels, " channels\033[0m");
+		Logger::err("\033[31m[ERROR] Color mask requires at least 3 channels, but this image has ",
+			channels, " channels\033[0m");
 	} else {
 		for (size_t i = 0; i < size; i += static_cast<size_t>(channels)) {
-			data[i]   = static_cast<uint8_t>(std::clamp(std::round(static_cast<float>(data[i])   * r), 0.0f, 255.0f));
-			data[i+1] = static_cast<uint8_t>(std::clamp(std::round(static_cast<float>(data[i+1]) * g), 0.0f, 255.0f));
-			data[i+2] = static_cast<uint8_t>(std::clamp(std::round(static_cast<float>(data[i+2]) * b), 0.0f, 255.0f));
+			data[i]   = static_cast<uint8_t>(
+				std::clamp(std::round(static_cast<float>(data[i])   * r), 0.0f, 255.0f));
+			data[i+1] = static_cast<uint8_t>(
+				std::clamp(std::round(static_cast<float>(data[i+1]) * g), 0.0f, 255.0f));
+			data[i+2] = static_cast<uint8_t>(
+				std::clamp(std::round(static_cast<float>(data[i+2]) * b), 0.0f, 255.0f));
 		}
 	}
 	return *this;
@@ -1066,7 +1102,8 @@ Image& Image::color_mask(const float r, const float g, const float b) {
 Image& Image::encode_message(const char* message) {
 	const uint32_t len = strlen(message) * 8;
 	if(len + STEG_HEADER_SIZE > size) {
-		Logger::err("\033[31m[ERROR] This message is too large (", len + STEG_HEADER_SIZE, " bits / ", size, " bits)\033[0m");
+		Logger::err("\033[31m[ERROR] This message is too large (",
+			len + STEG_HEADER_SIZE, " bits / ", size, " bits)\033[0m");
 		return *this;
 	}
 
@@ -1095,7 +1132,6 @@ Image& Image::decode_message(char* buffer, size_t* messageLength) {
 	for(uint32_t i = 0; i < len; ++i) {
 		buffer[i/8] = static_cast<char>((buffer[i/8] << 1) | (data[i+STEG_HEADER_SIZE] & 1));
 	}
-
 
 	return *this;
 }
@@ -1149,10 +1185,11 @@ Image& Image::overlay(const Image& source, const int x, const int y) {
 			uint8_t* srcPx = &source.data[(sx + sy * source.w) * source.channels];
 			uint8_t* dstPx = &data[(sx + x + (sy + y) * w) * channels];
 
-			const float srcAlpha = (source.channels < 4) ? 1.0f : (static_cast<float>(srcPx[3]) / 255.0f);
+			const float srcAlpha = (source.channels < 4) ? 1.0f : static_cast<float>(srcPx[3]) / 255.0f;
 
 
-			if (const float dstAlpha = channels < 4 ? 1.0f : static_cast<float>(dstPx[3]) / 255.0f; srcAlpha > 0.99f && dstAlpha > 0.99f) {
+			if (const float dstAlpha = channels < 4 ? 1.0f : static_cast<float>(dstPx[3]) /
+				255.0f; srcAlpha > 0.99f && dstAlpha > 0.99f) {
 				if (source.channels >= channels) {
 					std::copy_n(srcPx, channels, dstPx);
 				} else {

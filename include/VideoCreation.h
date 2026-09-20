@@ -64,6 +64,36 @@ private:
     std::thread                writerThread_;
 };
 
+// ── Phase 0 end tolerance: computed from the image content ────────────────
+// Returns the phase 0 end tolerance such that ~50% of the pixels render
+// as pure black and ~50% as blue under a single-channel weight config.
+// A pixel is black iff the weighted channel is the strict outlier:
+// tol < min(|c - other1|, |c - other2|).
+[[nodiscard]]
+inline int compute_phase0_tol_min(const cv::Mat& image, const int tol_step)
+{
+    constexpr int kept = 2;                 // blue channel for config {0,0,1} (0 for red)
+    constexpr int other1 = (kept == 0) ? 1 : 0;
+    constexpr int other2 = 2;
+
+    const int pixelCount = image.rows * image.cols;
+    std::vector<int> thresholds(pixelCount);
+
+#pragma omp parallel for schedule(static)
+    for (int i = 0; i < pixelCount; ++i) {
+        const uint8_t* px = image.data + static_cast<size_t>(i) * 3;
+        thresholds[i] = std::min(std::abs(px[kept] - px[other1]),
+                                 std::abs(px[kept] - px[other2]));
+    }
+
+    // Median: half the pixels are black at tolerance just below this value.
+    const auto medianIt = thresholds.begin() + pixelCount / 2;
+    std::nth_element(thresholds.begin(), medianIt, thresholds.end());
+
+    // Snap down to the tolerance grid so the phase 0 loop lands on it exactly.
+    return std::max((*medianIt - 1) / tol_step * tol_step, tol_step);
+}
+
 [[nodiscard]]
 inline std::optional<cv::Mat> loadImage(const std::string& path) {
     cv::Mat m = cv::imread(path, cv::IMREAD_COLOR);

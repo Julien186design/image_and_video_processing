@@ -24,8 +24,8 @@ void run_transformations_by_proportion(
     if (proportions_override) {
         proportion_values = *proportions_override;
     } else {
-        proportion_values.reserve(parameters::numProportionSteps);
-        for (size_t p = 0; p < static_cast<size_t>(parameters::numProportionSteps); ++p) {
+        proportion_values.reserve(iterations::proportionSteps);
+        for (size_t p = 0; p < static_cast<size_t>(iterations::proportionSteps); ++p) {
             proportion_values.push_back(
                 parameters::proportions[0] + static_cast<float>(p) * parameters::proportions[2]
             );

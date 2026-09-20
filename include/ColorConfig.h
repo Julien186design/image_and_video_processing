@@ -11,7 +11,7 @@
 inline auto generateColorConfigs(
     const bool binaryOnly) -> std::vector<std::vector<float>>
 {
-    constexpr int size = parameters::iterationsRGB;
+    constexpr int size = iterations::RGB;
 
     std::vector<std::vector<float>> configs;
     configs.reserve(size * size * size);
@@ -37,11 +37,11 @@ inline auto generateColorConfigs(
         return configs;
     }
 
-    for (int i = 0; i < parameters::iterationsRGB; ++i) {
+    for (int i = 0; i < iterations::RGB; ++i) {
         configs.push_back({ 1, 0, toWeight(i) });
     }
 
-    for (int i = 1; i < parameters::iterationsRGB; ++i) {
+    for (int i = 1; i < iterations::RGB; ++i) {
         configs.push_back({ 1, toWeight(i), 1 });
     }
 
@@ -61,7 +61,7 @@ struct OneColorPipeline {
     };
 
     [[nodiscard]] static size_t outputCount() {
-        return parameters::numProportionSteps + 1;
+        return iterations::proportionSteps + 1;
     }
 
     [[nodiscard]] ConfigParams buildParams(const size_t configIdx) const {
@@ -128,8 +128,8 @@ private:
     static std::vector<float> fromColorsToOriginal() {
         std::vector<float> values;
 
-        for (int i = 0; i < parameters::transition_to_the_original; ++i) {
-            values.push_back(static_cast<float>(i) / static_cast<float>(parameters::transition_to_the_original - 1));
+        for (int i = 0; i < iterations::transition_to_the_original; ++i) {
+            values.push_back(static_cast<float>(i) / static_cast<float>(iterations::transition_to_the_original - 1));
         }
         return values;
     }

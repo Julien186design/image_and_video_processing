@@ -1,15 +1,13 @@
 #include "ColorBandMask.h"
-#include "EdgeDetector.h"
-#include "ImageCreation.h"
 #include "ColorConfig.h"
 #include "CLD.h"
-
+#include "EdgeDetector.h"
+#include "ImageCreation.h"
+#include "VideoCreation.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <utility>
 #include <opencv2/imgproc.hpp>
-
-#include "VideoCreation.h"
 
 
 static void oneColorTransformations(
@@ -76,7 +74,7 @@ static void complete_transformations_by_proportion(
 ) {
     if constexpr (!parameters::complete_transformation_colors_by_proportion) { return; }
 
-    const std::vector proportions = { 0.25f, 0.50f, 0.75f };
+    const std::vector<float> proportions = sampledProportionsVector();
 
     // Computed ONCE for the whole function instead of once per (proportion, entry, colorNuance) call.
     const auto histogram = baseImage.compute_brightness_histogram();
@@ -102,7 +100,7 @@ static void complete_transformations_by_proportion(
         baseImage, baseName, total_step_by_step_entries,
         apply, buildPath,
         &twoColors,
-        &proportions   // still overrides the default 21-step range with these 3 fixed values
+        &proportions
     );
 }
 
@@ -111,11 +109,12 @@ static void partial_transformations_by_proportion(
     const std::string& baseName,
     const std::vector<int> &rectangles
 ) {
+    const std::vector<float> proportions = sampledProportionsVector();
     const std::vector<TransformationEntry> partialEntries =
         generatePartialEntries(total_step_by_step_entries);
 
     // Diagonal mode is indicated by the -1 sentinel at index 0
-    const bool diagonal = !rectangles.empty() && rectangles.at(0) == -1;;
+    const bool diagonal = !rectangles.empty() && rectangles.at(0) == -1;
 
     // Capture rectangles, fraction, diagonal by value — safe across threads
     auto apply = [rectangles](Image& img, const float proportion, const size_t transformIdx, const int
@@ -135,7 +134,9 @@ static void partial_transformations_by_proportion(
     run_transformations_by_proportion(
         baseImage, baseName, partialEntries,
         apply, buildPath,
-        &parameters::colorNuances
+        &parameters::colorNuances,
+        &proportions
+
     );
 }
 
@@ -196,7 +197,7 @@ void several_colors_final_image(
     const cv::Mat& baseImageMat = *imageOpt;
 
     constexpr int nFrames =
-        parameters::numProportionSteps * parameters::numColorNuances;
+        iterations::proportionSteps * iterations::colorNuances;
 
     const std::vector<std::vector<bool>> pixelMask =
         computeColorBandMasks(baseImageMat);
@@ -204,7 +205,7 @@ void several_colors_final_image(
     cv::Mat image = baseImageMat.clone();
 
     for (int bandIdx = 0;
-         bandIdx < parameters::numProportionSteps;
+         bandIdx < iterations::proportionSteps;
          ++bandIdx) {
         applyColorToMask(
             image,
@@ -237,19 +238,19 @@ static void coherent_line_drawing_image(
     if (std::filesystem::exists(outputPath)) { return; }
 
     CLD cld;
-    cld.sigma_c = parameters::cld_sigma_c;
-    cld.sigma_m = parameters::cld_sigma_m;
-    cld.rho     = parameters::cld_rho;
-    cld.tau     = parameters::cld_tau_final;
+    cld.sigma_c = cld::sigma_c;
+    cld.sigma_m = cld::sigma_m;
+    cld.rho     = cld::rho;
+    cld.tau     = cld::tau_final;
 
     cld.readSrc(inputPath);   // creates its own grayscale imread function and calls `etf.initial_ETF` internally
 
-    for (int i = 0; i < parameters::cld_ETF_iter; ++i) {
-        cld.etf.refine_ETF(parameters::cld_ETF_kernel);
+    for (int i = 0; i < cld::ETF_iter; ++i) {
+        cld.etf.refine_ETF(cld::ETF_kernel);
     }
 
     cld.genCLD();
-    for (int i = 0; i < parameters::cld_CLD_iter; ++i) {
+    for (int i = 0; i < cld::iter; ++i) {
         cld.combineImage();
         cld.genCLD();
     }

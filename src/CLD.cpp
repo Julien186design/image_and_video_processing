@@ -136,7 +136,8 @@ void CLD::flowDoG(const cv::Mat &src, cv::Mat &dst, const double sigma_m)
                 pos += direction;
             }
 
-            dst.at<float>(y, x) = (gau_m_acc / gau_m_weight_acc) > 0 ? 1.0 : 1 + tanh(gau_m_acc / gau_m_weight_acc);
+            dst.at<float>(y, x) =
+                gau_m_acc / gau_m_weight_acc > 0 ? 1.0 : 1 + tanh(gau_m_acc / gau_m_weight_acc);
         }
     }
 
@@ -170,7 +171,7 @@ void CLD::gradientDoG(const cv::Mat &src, cv::Mat &dst, const double rho, const 
 
                 if (col > dst.cols - 1 || col < 0.0 || row > dst.rows - 1 || row < 0.0) continue;
 
-                const float value = src.at<float>((int)round(row), (int)round(col));
+                const float value = src.at<float>(static_cast<int>(round(row)), static_cast<int>(round(col)));
 
                 const int gau_idx = abs(step);
                 // The sigma_s support is wider than sigma_c's; beyond gau_c's
@@ -212,9 +213,7 @@ void CLD::combineImage()
 #pragma omp parallel for
     for (int y = 0; y < originalImg.rows; ++y) {
         for (int x = 0; x < originalImg.cols; ++x) {
-            const float H = result.at<uchar>(y, x);
-
-            if (H == 0) {
+            if (const float H = result.at<uchar>(y, x); H == 0) {
                 originalImg.at<uchar>(y, x) = 0;
             }
         }

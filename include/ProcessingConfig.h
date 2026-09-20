@@ -2,7 +2,7 @@
 #define IMAGE_PROCESSING_PROCESSINGCONFIG_H
 
 #define THREAD_OFFSET 1
-#define TOLERANCE_RAM 48
+#define RAM_CHUNK_SIZE 96
 
 #include <string>
 #include <utility>
@@ -16,13 +16,14 @@
 #include <filesystem>
 
 struct parameters {
-    static constexpr std::array<float, 3> proportions = {0.F, 1.F, .05F};
-    static constexpr std::array<int, 3> colorNuances = {0, 250, 10}; // {first colorNuance, last colorNuance, step}
+    static constexpr std::array<float, 3> proportions = {0.125F, 1.F, .125F};
+    static constexpr std::array<float, 3> sampledProportions = {0.25f, 0.50f, 0.75f};
+    static constexpr std::array<int, 3> colorNuances = {0, 250, 5}; // {first colorNuance, last colorNuance, step}
     static constexpr std::array<int, 2> frames = {0, 0};
-    static constexpr int fps = 10;
+    static constexpr int fps = 30;
     static constexpr int fraction = 3;
     static constexpr std::array<int, 2> rectangles = {40, 63};
-    static constexpr std::array<int, 3> toleranceOneColor = {0, 20, 1};
+    static constexpr std::array<int, 3> toleranceOneColor = {0, 1, 1};
     static constexpr std::array<float, 3> weightOfRGB = {0.F, 1.F, .01F};
     static constexpr std::array<float, 3> passesRGB = {1.F, 1.F, 1.F}; // 0 = original image, 1 = colored image
     static constexpr bool complete_transformation_colors_by_proportion = false;
@@ -31,29 +32,41 @@ struct parameters {
     static constexpr bool partial = false;
     static constexpr bool partialInDiagonal = false;
     static constexpr bool coherentLineDrawing = true;
-    static constexpr double cld_sigma_c = 1.0;
-    static constexpr double cld_sigma_m = 3.0;
-    static constexpr double cld_rho     = 0.997;
-    static constexpr int    cld_ETF_kernel = 5;
-    static constexpr int    cld_ETF_iter   = 1;
-    static constexpr int    cld_CLD_iter   = 1;
+
+};
+
+
+struct cld {
+    static constexpr double sigma_c = 1;
+    static constexpr double sigma_m = 6.0;
+    static constexpr double rho     = 0.997;
+    static constexpr int    ETF_kernel = 5;
+    static constexpr int    ETF_iter   = 3;
+    static constexpr int    iter   = 4;
     // final tau for the still image, and scan range for the video
-    static constexpr double cld_tau_final = 0.8;
-    static constexpr std::array<double, 3> cld_tau_range = {0.5, 0.9, 0.01}; // {min, max, step}
-    static constexpr int numProportionSteps =
-        static_cast<int>((std::get<1>(proportions) - std::get<0>(proportions)) / std::get<2>(proportions)) + 1;
+    static constexpr double tau_final = 0.8;
+    static constexpr std::array<double, 3> tau_range = {0.6, 0.95, 0.002}; // {min, max, step}
+};
 
-    static constexpr int numColorNuances =
-        (std::get<1>(colorNuances) - std::get<0>(colorNuances)) / std::get<2>(colorNuances) + 1;
+struct iterations
+{
+    static constexpr int proportionSteps =
+    static_cast<int>((std::get<1>(parameters::proportions) -
+        std::get<0>(parameters::proportions)) / std::get<2>(parameters::proportions)) + 1;
 
-    static constexpr int numTolerance =
-        (std::get<1>(toleranceOneColor) - std::get<0>(toleranceOneColor)) / std::get<2>(toleranceOneColor) + 1;
+    static constexpr int colorNuances =
+        (std::get<1>(parameters::colorNuances) -
+            std::get<0>(parameters::colorNuances)) / std::get<2>(parameters::colorNuances) + 1;
 
-    static constexpr int iterationsRGB =
-        static_cast<int>((std::get<1>(weightOfRGB) - std::get<0>(weightOfRGB)) / std::get<2>(weightOfRGB)) + 1;
+    static constexpr int tolerance =
+        (std::get<1>(parameters::toleranceOneColor) -
+            std::get<0>(parameters::toleranceOneColor)) / std::get<2>(parameters::toleranceOneColor) + 1;
 
-    static constexpr int transition_to_the_original = 4 * fps;
+    static constexpr int RGB =
+        static_cast<int>((std::get<1>(parameters::weightOfRGB) -
+            std::get<0>(parameters::weightOfRGB)) / std::get<2>(parameters::weightOfRGB)) + 1;
 
+    static constexpr int transition_to_the_original = 4 * parameters::fps;
 };
 
 inline const std::string folder_output = "Output/";
@@ -180,9 +193,14 @@ inline std::vector<TransformationEntry> generatePartialEntries(
     return result;
 }
 
+// Converts parameters::sampledProportions (std::array) into the std::vector<float>
+// expected by run_transformations_by_proportion's proportions_override.
+inline std::vector<float> sampledProportionsVector() {
+    return { parameters::sampledProportions.begin(), parameters::sampledProportions.end() };
+}
+
 class OutputPathBuilder {
 public:
-    // Formats a float with up to 2 decimal places, no trailing zeros
     static std::string formatProportion(const float value) {
         char buf[16];
         int len = std::snprintf(buf, sizeof(buf), "%.4f", value);
@@ -223,12 +241,14 @@ public:
                                 const std::string& suffix,
                                 const float proportion,
                                 int colorNuance) -> std::string {
-        return buildStandard(outputDir, baseName, suffix, proportion) + std::format("- CN {}.png", colorNuance);
+        return buildStandard(outputDir, baseName, suffix, proportion) +
+            std::format("- CN {}.png", colorNuance);
     }
 
     static auto image_reverse(const std::string& baseName,
                                const float proportion) -> std::string {
-        return buildStandard(std::string(folder_output) + "Reversal/", baseName, "Reversal", proportion) + ".png";
+        return buildStandard(
+            std::string(folder_output) + "Reversal/", baseName, "Reversal", proportion) + ".png";
     }
 
     static std::string image_partial(const std::string& outputDir,
@@ -256,12 +276,37 @@ public:
                            parameters::colorNuances.at(2));
     }
 
+    // Coherent Line Drawing output paths
     static std::string image_cld(const std::string& baseName) {
-        return std::format("{}{} - CLD.png", folder_edgedetector, baseName);
+        return std::format(
+            "{}{} - CLD - sigma_c {} - sigma_m {} - rho {} - ETF {}-{} - iter {}.png",
+            folder_edgedetector,
+            baseName,
+            cld::sigma_c,
+            cld::sigma_m,
+            cld::rho,
+            cld::ETF_kernel,
+            cld::ETF_iter,
+            cld::iter
+        );
     }
+
     static std::string video_cld(const std::string& baseName, int nFrames) {
-        return std::format("{}{} - CLD - {} images - {} fps.mp4",
-                           folder_edgedetector, baseName, nFrames, parameters::fps);
+        return std::format(
+            "{}{} - CLD - {} images - {} fps - sigma_c {} - sigma_m {} - rho {} - ETF {}-{} - tau {}-{}-{}.mp4",
+            folder_edgedetector,
+            baseName,
+            nFrames,
+            parameters::fps,
+            cld::sigma_c,
+            cld::sigma_m,
+            cld::rho,
+            cld::ETF_kernel,
+            cld::ETF_iter,
+            cld::tau_range.at(0),
+            cld::tau_range.at(1),
+            cld::tau_range.at(2)
+        );
     }
 
     // Video paths

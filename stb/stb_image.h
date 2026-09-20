@@ -995,7 +995,7 @@ static void *stbi__malloc(size_t size)
 
 // return 1 if the sum is valid, 0 on overflow.
 // negative terms are considered invalid.
-static int stbi__addsizes_valid(int a, int b)
+static int stbi__addsizes_valid(const int a, const int b)
 {
    if (b < 0) return 0;
    // now 0 <= b <= INT_MAX, hence also
@@ -1007,7 +1007,7 @@ static int stbi__addsizes_valid(int a, int b)
 
 // returns 1 if the product is valid, 0 on overflow.
 // negative factors are considered invalid.
-static int stbi__mul2sizes_valid(int a, int b)
+static int stbi__mul2sizes_valid(const int a, const int b)
 {
    if (a < 0 || b < 0) return 0;
    if (b == 0) return 1; // mul-by-0 is always safe
@@ -1063,7 +1063,7 @@ static void *stbi__malloc_mad4(const int a, const int b, const int c, const int 
 #endif
 
 // returns 1 if the sum of two signed ints is valid (between -2^31 and 2^31-1 inclusive), 0 on overflow.
-static int stbi__addints_valid(int a, int b)
+static int stbi__addints_valid(const int a, const int b)
 {
    if ((a >= 0) != (b >= 0)) return 1; // a and b have different signs, so no overflow
    if (a < 0 && b < 0) return a >= INT_MIN - b; // same as a + b >= INT_MIN; INT_MIN - b cannot overflow since b < 0.
@@ -1071,10 +1071,10 @@ static int stbi__addints_valid(int a, int b)
 }
 
 // returns 1 if the product of two ints fits in a signed short, 0 on overflow.
-static int stbi__mul2shorts_valid(int a, int b)
+static int stbi__mul2shorts_valid(const int a, const int b)
 {
    if (b == 0 || b == -1) return 1; // multiplication by 0 is always 0; check for -1 so SHRT_MIN/b doesn't overflow
-   if ((a >= 0) == (b >= 0)) return a <= SHRT_MAX/b; // product is positive, so similar to mul2sizes_valid
+   if (a >= 0 == (b >= 0)) return a <= SHRT_MAX/b; // product is positive, so similar to mul2sizes_valid
    if (b < 0) return a <= SHRT_MIN / b; // same as a * b >= SHRT_MIN
    return a >= SHRT_MIN / b;
 }
@@ -1197,7 +1197,7 @@ static stbi_uc *stbi__convert_16_to_8(stbi__uint16 *orig, const int w, const int
    return reduced;
 }
 
-static stbi__uint16 *stbi__convert_8_to_16(stbi_uc *orig, int w, int h, int channels)
+static stbi__uint16 *stbi__convert_8_to_16(stbi_uc *orig, const int w, const int h, const int channels)
 {
    const int img_len = w * h * channels;
 
@@ -1499,7 +1499,7 @@ STBIDEF float *stbi_loadf_from_file(FILE *f, int *x, int *y, int *comp, int req_
 // defined, for API simplicity; if STBI_NO_LINEAR is defined, it always
 // reports false!
 
-STBIDEF int stbi_is_hdr_from_memory(stbi_uc const *buffer, int len)
+STBIDEF int stbi_is_hdr_from_memory(stbi_uc const *buffer, const int len)
 {
    #ifndef STBI_NO_HDR
    stbi__context s;
@@ -1724,7 +1724,7 @@ static stbi__uint32 stbi__get32le(stbi__context *s)
 //  assume data buffer is malloced, so malloc a new one and free that one
 //  only failure mode is malloc failing
 
-static stbi_uc stbi__compute_y(int r, int g, int b)
+static stbi_uc stbi__compute_y(const int r, const int g, const int b)
 {
    return static_cast<stbi_uc>(((r * 77) + (g * 150) + (29 * b)) >> 8);
 }
@@ -2960,7 +2960,7 @@ static int stbi__parse_entropy_coded_data(stbi__jpeg *z)
    } else {
       if (z->scan_n == 1) {
          int j;
-         int n = z->order[0];
+         const int n = z->order[0];
          // non-interleaved data, we just need to process one block at a time,
          // in trivial scanline order
          // number of blocks to do just depends on how many actual "pixels" this
@@ -3794,7 +3794,7 @@ typedef struct
 } stbi__resample;
 
 // fast 0..255 * 0..255 => 0..255 rounded multiplication
-static stbi_uc stbi__blinn_8x8(stbi_uc x, stbi_uc y)
+static stbi_uc stbi__blinn_8x8(const stbi_uc x, const stbi_uc y)
 {
    const unsigned int t = x*y + 128;
    return static_cast<stbi_uc>((t + (t >> 8)) >> 8);
@@ -4616,11 +4616,12 @@ static void stbi__create_png_alpha_expand8(stbi_uc *dest, stbi_uc *src, const st
 }
 
 // create the png data from post-deflated data
-static int stbi__create_png_image_raw(stbi__png *a, stbi_uc *raw, stbi__uint32 raw_len, int out_n, stbi__uint32 x, stbi__uint32 y, int depth, int color)
+static int stbi__create_png_image_raw(stbi__png *a, stbi_uc *raw, stbi__uint32 raw_len, const int out_n, stbi__uint32 x, stbi__uint32 y, const int depth, const int color)
 {
-   int bytes = (depth == 16 ? 2 : 1);
+   const int bytes = (depth == 16 ? 2 : 1);
    const stbi__context *s = a->s;
-   stbi__uint32 i,j,stride = x*out_n*bytes;
+   stbi__uint32 i,j;
+   const stbi__uint32 stride = x*out_n*bytes;
    int all_ok = 1;
    int k;
    const int img_n = s->img_n; // copy it into a local for later
@@ -5307,7 +5308,7 @@ static int stbi__bitcount(unsigned int a)
 // extract an arbitrarily-aligned N-bit value (N=bits)
 // from v, and then make it 8-bits long and fractionally
 // extend it to full full range.
-static int stbi__shiftsigned(unsigned int v, int shift, int bits)
+static int stbi__shiftsigned(unsigned int v, const int shift, const int bits)
 {
    static unsigned int mul_table[9] = {
       0,
@@ -6480,7 +6481,7 @@ static int stbi__gif_test_raw(stbi__context *s)
 
 static int stbi__gif_test(stbi__context *s)
 {
-   int r = stbi__gif_test_raw(s);
+   const int r = stbi__gif_test_raw(s);
    stbi__rewind(s);
    return r;
 }

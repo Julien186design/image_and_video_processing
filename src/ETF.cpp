@@ -65,7 +65,7 @@ void ETF::initial_ETF(const std::string file, const cv::Size s)
 }
 
 
-void ETF::refine_ETF(int kernel)
+void ETF::refine_ETF(const int kernel)
 {
 #pragma omp parallel for
     for (int r = 0; r < flowField.rows; ++r) {

@@ -11,6 +11,7 @@
 #include <opencv2/opencv.hpp>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #include <unistd.h>
 #include <sys/wait.h>
@@ -114,15 +115,24 @@ static void one_color_transformations_streaming(
     const size_t configFrames = pipeline.configCount();
 
     // ── Phase 0 config/frame count ────────────────────────────────────
+    /*
     static constexpr std::array phase0Config = {1.F, 0.F, 0.F};
     static constexpr int phase0_tol_min  = parameters::toleranceOneColor.at(1);
     static constexpr int phase0_tol_max  = 120;
     static constexpr int phase0_tol_step = parameters::toleranceOneColor.at(2);
     constexpr size_t phase0Frames =
         static_cast<size_t>((phase0_tol_max - phase0_tol_min) / phase0_tol_step) + 1;
+    */
+    static constexpr std::array phase0Config = {1.F, 0.F, 0.F};
+    static constexpr int phase0_tol_max  = 120;
+    static constexpr int phase0_tol_step = parameters::toleranceOneColor.at(2);
 
+    // Runtime value: depends on the image content.
+    const int phase0_tol_min = compute_phase0_tol_min(baseImageMat, phase0_tol_step);
+    const size_t phase0Frames =
+        static_cast<size_t>((phase0_tol_max - phase0_tol_min) / phase0_tol_step) + 1;
     const size_t phase1Frames = configFrames * pipeline.getTValues().size();
-    constexpr size_t phase2Frames = parameters::numTolerance - 1;
+    constexpr size_t phase2Frames = iterations::tolerance - 1;
     const size_t phase3Frames = pipeline.getLastValues().size();
 
     const size_t totalFrames = phase0Frames + phase1Frames + phase2Frames + phase3Frames;
@@ -134,7 +144,7 @@ static void one_color_transformations_streaming(
     }
 
     Logger::log("Frames to process : ", totalFrames," --- configFrames ",
-        configFrames, " --- TOLERANCE_RAM ", TOLERANCE_RAM, '\n');
+        configFrames, " --- TOLERANCE_RAM ", RAM_CHUNK_SIZE, '\n');
 
     const std::string outputVideoPath =
         OutputPathBuilder::video_one_color(baseName, totalFrames);
@@ -161,7 +171,6 @@ static void one_color_transformations_streaming(
     // Single callback instance reused across all four phases
     const auto writeFrame = makeFrameWriteCallback(baseImageMat, writer);
 
-    // ── Phase 0: single config {1,0,0}, decreasing tolerance ──────────────
     {
         const std::vector phase0ConfigVec(phase0Config.begin(), phase0Config.end());
 
@@ -251,7 +260,7 @@ static void reverse_transformations_by_proportion_streaming(
         const std::string_view suffix = reversal_suffixes[entryIdx];
         const bool below = reversal_below_flag(entryIdx);
 
-        constexpr int nFrames = parameters::numProportionSteps;
+        constexpr int nFrames = iterations::proportionSteps;
 
         if constexpr (nFrames < parameters::fps) {
             Logger::err("Video less than 1 second long, creation canceled for ", suffix);
@@ -271,8 +280,8 @@ static void reverse_transformations_by_proportion_streaming(
             thread_imgs.emplace_back(width, height, channels);
         }
 
-        for (int phase_base = 0; phase_base < nFrames; phase_base += TOLERANCE_RAM) {
-            const int phase_end  = std::min(phase_base + TOLERANCE_RAM, nFrames);
+        for (int phase_base = 0; phase_base < nFrames; phase_base += RAM_CHUNK_SIZE) {
+            const int phase_end  = std::min(phase_base + RAM_CHUNK_SIZE, nFrames);
             const int chunk_size = phase_end - phase_base;
 
             // A flat vector indexed by `local_phase` — one slot per frame of the chunk
@@ -339,7 +348,7 @@ static void several_colors_transformations_streaming(
     if (!imageOpt) { return; }
     cv::Mat& baseImageMat = *imageOpt;
 
-    constexpr int nFrames = parameters::numProportionSteps * parameters::numColorNuances;
+    constexpr int nFrames = iterations::proportionSteps * iterations::colorNuances;
 
     if constexpr (nFrames < parameters::fps) {
         Logger::err("Video less than 1 second long, creation canceled");
@@ -419,7 +428,7 @@ static void several_colors_transformations_streaming(
     };
 
     bool reverseOrder = false;
-    for (int i = 0; i < parameters::numProportionSteps; ++i) {
+    for (int i = 0; i < iterations::proportionSteps; ++i) {
         process(i, reverseOrder);
         reverseOrder = !reverseOrder;
     }
@@ -539,7 +548,7 @@ static void coherent_line_drawing_streaming(
 ) {
     if constexpr (!parameters::coherentLineDrawing) { return; }
 
-    const auto [tau_min, tau_max, tau_step] = parameters::cld_tau_range;
+    const auto [tau_min, tau_max, tau_step] = cld::tau_range;
     const int nFrames = static_cast<int>(std::round((tau_max - tau_min) / tau_step)) + 1;
 
     if (nFrames < parameters::fps) {
@@ -548,18 +557,19 @@ static void coherent_line_drawing_streaming(
     }
 
     CLD cld;
-    cld.sigma_c = parameters::cld_sigma_c;
-    cld.sigma_m = parameters::cld_sigma_m;
-    cld.rho     = parameters::cld_rho;
+    cld.sigma_c = cld::sigma_c;
+    cld.sigma_m = cld::sigma_m;
+    cld.rho     = cld::rho;
 
     cld.readSrc(inputPath);
-    for (int i = 0; i < parameters::cld_ETF_iter; ++i) {
-        cld.etf.refine_ETF(parameters::cld_ETF_kernel);
+    for (int i = 0; i < cld::ETF_iter; ++i) {
+        cld.etf.refine_ETF(cld::ETF_kernel);
     }
     cld.genCLD();  // remplit cld.FDoG une bonne fois ; le cld.result produit ici est jeté
 
     const std::string outputVideoPath = OutputPathBuilder::video_cld(baseName, nFrames);
-    auto writerOpt = make_video_writer(outputVideoPath, cld.originalImg.cols, cld.originalImg.rows, parameters::fps);
+    auto writerOpt = make_video_writer(
+        outputVideoPath, cld.originalImg.cols, cld.originalImg.rows, parameters::fps);
     if (!writerOpt) { return; }
     cv::VideoWriter& writer = *writerOpt;
 

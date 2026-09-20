@@ -45,8 +45,8 @@ inline std::vector<int> computeRgbSums(const cv::Mat& baseImageMat) {
 // thresholds[i] is the RGB sum at the cumulative-proportion boundary of step i.
 inline std::vector<int> computeProportionThresholds(const std::vector<int>& sortedRGB) {
     const size_t pixelCount = sortedRGB.size();
-    std::vector<int> thresholds(parameters::numProportionSteps);
-    for (int i = 0; i < parameters::numProportionSteps; ++i) {
+    std::vector<int> thresholds(iterations::proportionSteps);
+    for (int i = 0; i < iterations::proportionSteps; ++i) {
         const float cp = parameters::proportions.at(0) + static_cast<float>(i) * parameters::proportions.at(2);
         thresholds.at(i) = sortedRGB.at(
             std::min(static_cast<size_t>(static_cast<float>(pixelCount) * cp), pixelCount - 1));
@@ -68,11 +68,11 @@ inline std::vector<std::vector<bool>> computeColorBandMasks(const cv::Mat& baseI
     std::ranges::sort(sortedRGB);
     const std::vector<int> thresholds = computeProportionThresholds(sortedRGB);
 
-    std::vector pixelMask(parameters::numProportionSteps, std::vector<bool>(pixelCount, false));
+    std::vector pixelMask(iterations::proportionSteps, std::vector<bool>(pixelCount, false));
     std::vector<std::thread> threads;
     threads.reserve(numThreads);
 
-    for (int propIdx = 0; propIdx < parameters::numProportionSteps; ++propIdx) {
+    for (int propIdx = 0; propIdx < iterations::proportionSteps; ++propIdx) {
         const int lowerBound = propIdx == 0 ? -1 : thresholds.at(propIdx - 1);
         const int upperBound = thresholds.at(propIdx);
 

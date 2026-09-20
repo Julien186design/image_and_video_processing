@@ -353,7 +353,7 @@ static void stbiw__writefv(stbi__write_context *s, const char *fmt, va_list v)
          case '1': { unsigned char x = STBIW_UCHAR(va_arg(v, int));
                      s->func(s->context,&x,1);
                      break; }
-         case '2': { int x = va_arg(v,int);
+         case '2': { const int x = va_arg(v,int);
                      unsigned char b[2];
                      b[0] = STBIW_UCHAR(x);
                      b[1] = STBIW_UCHAR(x>>8);
