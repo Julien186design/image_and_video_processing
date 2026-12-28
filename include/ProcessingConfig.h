@@ -16,36 +16,36 @@
 #include <filesystem>
 
 struct parameters {
-    static constexpr std::array<float, 3> proportions = {0.125F, 1.F, .125F};
+    static constexpr std::array<float, 3> proportions = {0.125F, 1.F, .0625F};
     static constexpr std::array<float, 3> sampledProportions = {0.25f, 0.50f, 0.75f};
-    static constexpr std::array<int, 3> colorNuances = {0, 250, 5}; // {first colorNuance, last colorNuance, step}
+    static constexpr std::array<int, 3> colorNuances = {0, 250, 50}; // {first colorNuance, last colorNuance, step}
     static constexpr std::array<int, 2> frames = {0, 0};
-    static constexpr int fps = 30;
+    static constexpr int fps = 60;
+    static constexpr int lastFrameAndTransition = 4 * fps;
     static constexpr int fraction = 3;
     static constexpr std::array<int, 2> rectangles = {40, 63};
     static constexpr std::array<int, 3> toleranceOneColor = {0, 1, 1};
     static constexpr std::array<float, 3> weightOfRGB = {0.F, 1.F, .01F};
     static constexpr std::array<float, 3> passesRGB = {1.F, 1.F, 1.F}; // 0 = original image, 1 = colored image
-    static constexpr bool complete_transformation_colors_by_proportion = false;
+    static constexpr bool complete_transformation_colors_by_proportion = true;
     static constexpr bool oneColor = false;
     static constexpr bool totalReversal = false;
     static constexpr bool partial = false;
     static constexpr bool partialInDiagonal = false;
-    static constexpr bool coherentLineDrawing = true;
+    static constexpr bool coherentLineDrawing = false;
 
 };
 
-
 struct cld {
-    static constexpr double sigma_c = 1;
-    static constexpr double sigma_m = 6.0;
-    static constexpr double rho     = 0.997;
-    static constexpr int    ETF_kernel = 5;
-    static constexpr int    ETF_iter   = 3;
+    static constexpr double sigma_c = 1; // image and video
+    static constexpr double sigma_m = 6.0; // image and video
+    static constexpr double rho     = 0.997; // image and video
+    static constexpr int    ETF_kernel = 5; // image and video
+    static constexpr int    ETF_iter   = 3; // image and video
     static constexpr int    iter   = 4;
     // final tau for the still image, and scan range for the video
-    static constexpr double tau_final = 0.8;
-    static constexpr std::array<double, 3> tau_range = {0.6, 0.95, 0.002}; // {min, max, step}
+    static constexpr double tau_final = 0.9; // image
+    static constexpr std::array<double, 3> tau_range = {0.7, 1, 0.0005}; // {min, max, step} - video
 };
 
 struct iterations
@@ -65,8 +65,6 @@ struct iterations
     static constexpr int RGB =
         static_cast<int>((std::get<1>(parameters::weightOfRGB) -
             std::get<0>(parameters::weightOfRGB)) / std::get<2>(parameters::weightOfRGB)) + 1;
-
-    static constexpr int transition_to_the_original = 4 * parameters::fps;
 };
 
 inline const std::string folder_output = "Output/";

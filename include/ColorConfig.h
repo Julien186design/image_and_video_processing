@@ -128,8 +128,8 @@ private:
     static std::vector<float> fromColorsToOriginal() {
         std::vector<float> values;
 
-        for (int i = 0; i < iterations::transition_to_the_original; ++i) {
-            values.push_back(static_cast<float>(i) / static_cast<float>(iterations::transition_to_the_original - 1));
+        for (int i = 0; i < parameters::lastFrameAndTransition; ++i) {
+            values.push_back(static_cast<float>(i) / static_cast<float>(parameters::lastFrameAndTransition - 1));
         }
         return values;
     }

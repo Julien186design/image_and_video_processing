@@ -31,7 +31,10 @@ public:
 
     // Signals end of production and joins the writer thread
     void finish() {
-        if (done_.exchange(true)) return; // idempotent
+        {
+            std::lock_guard lock(mutex_);
+            if (done_.exchange(true)) return;
+        }
         cv_.notify_one();
         if (writerThread_.joinable()) writerThread_.join();
     }

@@ -348,16 +348,24 @@ static void several_colors_transformations_streaming(
     if (!imageOpt) { return; }
     cv::Mat& baseImageMat = *imageOpt;
 
-    constexpr int nFrames = iterations::proportionSteps * iterations::colorNuances;
+    constexpr int nFrames =
+        iterations::proportionSteps * iterations::colorNuances;
+
+    constexpr int totalFrames =
+        nFrames + parameters::lastFrameAndTransition;
 
     if constexpr (nFrames < parameters::fps) {
         Logger::err("Video less than 1 second long, creation canceled");
         return;
     }
 
-    Logger::log("Frames to process : ", nFrames);
+    Logger::log(
+        "several_colors_transformations_streaming : Frames to process : ",
+        totalFrames
+    );
 
-    const std::string outputVideoPath = OutputPathBuilder::video_several_colors(baseName, nFrames);
+    const std::string outputVideoPath =
+        OutputPathBuilder::video_several_colors(baseName, totalFrames);
 
     cv::VideoWriter video(outputVideoPath,
                           cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
@@ -431,6 +439,13 @@ static void several_colors_transformations_streaming(
     for (int i = 0; i < iterations::proportionSteps; ++i) {
         process(i, reverseOrder);
         reverseOrder = !reverseOrder;
+    }
+
+    // Hold the final accumulated image.
+    const cv::Mat lastFrame = accumulated.clone();
+
+    for (int i = 0; i < parameters::lastFrameAndTransition; ++i) {
+        queue.enqueue(cv::Mat(lastFrame));
     }
 
     queue.finish();
@@ -549,12 +564,24 @@ static void coherent_line_drawing_streaming(
     if constexpr (!parameters::coherentLineDrawing) { return; }
 
     const auto [tau_min, tau_max, tau_step] = cld::tau_range;
-    const int nFrames = static_cast<int>(std::round((tau_max - tau_min) / tau_step)) + 1;
+    // tau is indexed on the base grid (tau_min + k * tau_step) to avoid floating-point drift.
+    // The step is doubled (k += 2) while tau is strictly closer to tau_min than to tau_max.
+    const int nSteps = static_cast<int>(std::round((tau_max - tau_min) / tau_step));
+    std::vector<double> taus;
+    taus.reserve(nSteps + 1);
+    for (int k = 0; k <= nSteps; k += (k < nSteps - k) ? 2 : 1) {
+        taus.push_back(tau_min + static_cast<double>(k) * tau_step);
+    }
+    const int nFrames = static_cast<int>(taus.size());
 
     if (nFrames < parameters::fps) {
         Logger::err("Video less than 1 second long, creation canceled for CLD");
         return;
     }
+
+    const int totalFrames = nFrames + parameters::lastFrameAndTransition;
+
+    Logger::log("coherent_line_drawing_streaming : ", totalFrames, " frames to process");
 
     CLD cld;
     cld.sigma_c = cld::sigma_c;
@@ -565,23 +592,30 @@ static void coherent_line_drawing_streaming(
     for (int i = 0; i < cld::ETF_iter; ++i) {
         cld.etf.refine_ETF(cld::ETF_kernel);
     }
-    cld.genCLD();  // remplit cld.FDoG une bonne fois ; le cld.result produit ici est jeté
+    cld.genCLD();  // fills cld.FDoG once and for all; the cld.result produced here is discarded
 
-    const std::string outputVideoPath = OutputPathBuilder::video_cld(baseName, nFrames);
+
+    const std::string outputVideoPath = OutputPathBuilder::video_cld(baseName, totalFrames);
     auto writerOpt = make_video_writer(
         outputVideoPath, cld.originalImg.cols, cld.originalImg.rows, parameters::fps);
     if (!writerOpt) { return; }
     cv::VideoWriter& writer = *writerOpt;
 
     VideoWriterQueue queue(writer);
-    cv::Mat frame(cld.FDoG.size(), CV_8UC1);   // pré-allouée : binaryThresholding ne l'alloue pas elle-même
+    cv::Mat frame(cld.FDoG.size(), CV_8UC1);   // pre-allocated: binaryThresholding does not allocate it itself
 
-    for (int i = 0; i < nFrames; ++i) {
-        const double tau = tau_min + static_cast<double>(i) * tau_step;
+    for (const double tau : taus) {
         cld.binaryThresholding(cld.FDoG, frame, tau);
         cv::Mat frameBGR;
         cv::cvtColor(frame, frameBGR, cv::COLOR_GRAY2BGR);
         queue.enqueue(std::move(frameBGR));
+    }
+
+    // Hold the last frame: `frame` still contains the image for the last tau.
+    cv::Mat lastFrameBGR;
+    cv::cvtColor(frame, lastFrameBGR, cv::COLOR_GRAY2BGR);
+    for (int i = 0; i < parameters::lastFrameAndTransition; ++i) {
+        queue.enqueue(cv::Mat(lastFrameBGR)); // header copy only, pixel data is shared
     }
 
     queue.finish();
@@ -596,11 +630,11 @@ void processVideoTransforms(
 ) {
 
     if (is_mp4_file(inputPath)) {
-        Logger::log("MP4 file detected → edge_detector_video");
+        Logger::log("MP4 file detected → edge_detector_video\n");
         edge_detector_video(baseName, inputPath);
     }
     else {
-        Logger::log("Non-MP4 file detected → colored_transformations");
+        Logger::log("Non-MP4 file detected → colored_transformations\n");
         several_colors_transformations_streaming(baseName, inputPath);
         several_colors_final_image(baseName, inputPath);
         one_color_transformations_streaming(baseName, inputPath);
