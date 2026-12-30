@@ -16,9 +16,9 @@
 #include <filesystem>
 
 struct parameters {
-    static constexpr std::array<float, 3> proportions = {0.125F, 1.F, .0625F};
+    static constexpr std::array<float, 3> proportions = {0.125F, 1.F, .125F};
     static constexpr std::array<float, 3> sampledProportions = {0.25f, 0.50f, 0.75f};
-    static constexpr std::array<int, 3> colorNuances = {0, 250, 50}; // {first colorNuance, last colorNuance, step}
+    static constexpr std::array<int, 3> colorNuances = {50, 200, 5}; // {first colorNuance, last colorNuance, step}
     static constexpr std::array<int, 2> frames = {0, 0};
     static constexpr int fps = 60;
     static constexpr int lastFrameAndTransition = 4 * fps;
@@ -32,7 +32,7 @@ struct parameters {
     static constexpr bool totalReversal = false;
     static constexpr bool partial = false;
     static constexpr bool partialInDiagonal = false;
-    static constexpr bool coherentLineDrawing = false;
+    static constexpr bool coherentLineDrawing = true;
 
 };
 
@@ -44,7 +44,7 @@ struct cld {
     static constexpr int    ETF_iter   = 3; // image and video
     static constexpr int    iter   = 4;
     // final tau for the still image, and scan range for the video
-    static constexpr double tau_final = 0.9; // image
+    static constexpr std::array<double, 3> tau_final = {0.7, 0.9, 0.1}; // image
     static constexpr std::array<double, 3> tau_range = {0.7, 1, 0.0005}; // {min, max, step} - video
 };
 
@@ -275,9 +275,10 @@ public:
     }
 
     // Coherent Line Drawing output paths
-    static std::string image_cld(const std::string& baseName) {
+    // Coherent Line Drawing output paths
+    static std::string image_cld(const std::string& baseName, const double tau) {
         return std::format(
-            "{}{} - CLD - sigma_c {} - sigma_m {} - rho {} - ETF {}-{} - iter {}.png",
+            "{}{} - CLD - sigma_c {} - sigma_m {} - rho {} - ETF {}-{} - iter {} - tau {:.2f}.png",
             folder_edgedetector,
             baseName,
             cld::sigma_c,
@@ -285,9 +286,11 @@ public:
             cld::rho,
             cld::ETF_kernel,
             cld::ETF_iter,
-            cld::iter
+            cld::iter,
+            tau
         );
     }
+
 
     static std::string video_cld(const std::string& baseName, int nFrames) {
         return std::format(

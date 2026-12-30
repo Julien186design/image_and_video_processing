@@ -234,32 +234,48 @@ static void coherent_line_drawing_image(
 ) {
     if constexpr (!parameters::coherentLineDrawing) { return; }
 
-    const std::string outputPath = OutputPathBuilder::image_cld(baseName);
-    if (std::filesystem::exists(outputPath)) { return; }
+    constexpr double tau_min  = cld::tau_final.at(0);
+    constexpr double tau_max  = cld::tau_final.at(1);
+    constexpr double tau_step = cld::tau_final.at(2);
 
-    CLD cld;
-    cld.sigma_c = cld::sigma_c;
-    cld.sigma_m = cld::sigma_m;
-    cld.rho     = cld::rho;
-    cld.tau     = cld::tau_final;
-
-    cld.readSrc(inputPath);   // creates its own grayscale imread function and calls `etf.initial_ETF` internally
-
-    for (int i = 0; i < cld::ETF_iter; ++i) {
-        cld.etf.refine_ETF(cld::ETF_kernel);
+    if (tau_step <= 0.0 || tau_max < tau_min) {
+        Logger::err("Error: invalid cld::tau_final range");
+        return;
     }
 
-    cld.genCLD();
-    for (int i = 0; i < cld::iter; ++i) {
-        cld.combineImage();
+    const int steps = static_cast<int>(std::floor((tau_max - tau_min) / tau_step + 1e-9));
+
+    for (int s = 0; s <= steps; ++s) {
+        const double tau = std::min(tau_max, tau_min + s * tau_step);
+        const std::string outputPath = OutputPathBuilder::image_cld(baseName, tau);
+        if (std::filesystem::exists(outputPath)) { continue; }
+
+        CLD cld;
+        cld.sigma_c = cld::sigma_c;
+        cld.sigma_m = cld::sigma_m;
+        cld.rho     = cld::rho;
+        cld.tau     = tau;
+
+        cld.readSrc(inputPath);   // creates its own grayscale imread function and calls `etf.initial_ETF` internally
+
+        for (int i = 0; i < cld::ETF_iter; ++i) {
+            cld.etf.refine_ETF(cld::ETF_kernel);
+        }
+
         cld.genCLD();
-    }
+        for (int i = 0; i < cld::iter; ++i) {
+            cld.combineImage();
+            cld.genCLD();
+        }
 
-    cv::cvtColor(cld.result, cld.result, cv::COLOR_GRAY2RGB);
-    if (!cv::imwrite(outputPath, cld.result)) {
-        Logger::err("Error: could not write CLD output to ", outputPath);
+        cv::Mat rgbResult;
+        cv::cvtColor(cld.result, rgbResult, cv::COLOR_GRAY2RGB);
+        if (!cv::imwrite(outputPath, rgbResult)) {
+            Logger::err("Error: could not write CLD output to ", outputPath);
+        }
     }
 }
+
 
 bool processImageTransforms(
     const std::string& baseName,
